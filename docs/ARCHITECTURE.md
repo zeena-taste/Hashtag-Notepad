@@ -33,6 +33,8 @@ hashtag-notepad/
 │   ├── dom.js                Every `document.getElementById()` call.
 │   ├── utils.js             escapeHtml / escapeRegex / setEditorValue — small
 │   │                        stateless helpers used by several modules.
+│   │                        setEditorValue briefly focuses the textarea (even
+│   │                        when hidden) so edits stay in the undo history.
 │   ├── tabs.js              Tab lifecycle: newTab, switchTab, closeTab,
 │   │                        updateTabLabel, and the save-before-close prompts.
 │   ├── views.js              Content parsing, the Organised view renderer,
@@ -44,7 +46,11 @@ hashtag-notepad/
 │   ├── file-ops.js          Open/save/save-as, drag & drop, the hidden
 │   │                        done/order/collapsed state block.
 │   ├── export.js            Organised view → standalone HTML/PDF string
-│   │                        generation.
+│   │                        generation. Styles live in EXPORT_CSS, including
+│   │                        @media print rules; colors are always light.
+│   ├── present.js           Presentation mode: one section per slide, read-only.
+│   ├── zoom.js              Content zoom (status bar control and shortcuts).
+│   ├── split.js             Draggable divider for Split view.
 │   ├── autocorrect.js       As-you-type autocorrect for common misspellings.
 │   │                        One delegated `input` listener; undo-safe
 │   │                        replacement via execCommand('insertText').
@@ -230,11 +236,10 @@ The full window is a vertical flex column (`body`). From top to bottom:
 ```
 body (flex column, height: 100vh, overflow: hidden)
 │
-├── #titlebar          Custom window chrome (drag region + min/max/close)
-├── #tabbar            Tab row (one tab per open file)
+├── #tabbar            Window chrome: app name, tabs, min/max/close
 ├── #toolbar           Main action bar
 ├── #find-bar          Find & Replace (hidden by default)
-├── #fmt-toolbar       Format buttons (hidden unless in Organised view)
+├── #fmt-toolbar       Format buttons (hidden in Raw view)
 │
 ├── #layout            Horizontal flex row, flex: 1 (fills remaining height)
 │   ├── #sidebar       Section nav list (collapsible, fixed width)
@@ -251,13 +256,14 @@ body (flex column, height: 100vh, overflow: hidden)
     (outside #layout, rendered as position:fixed overlays)
     #table-builder     Table insert modal
     #save-dialog       Unsaved changes confirmation modal
+    #present           Presentation overlay (created by present.js)
 ```
 
 ---
 
 ## Layer system inside `#editor-area`
 
-`#editor-area` is `position: relative; overflow: hidden`. Everything inside it is `position: absolute; inset: 0` — they all occupy the exact same rectangle. Only one is visible at a time:
+`#editor-area` is `position: relative; overflow: hidden`. Everything inside it is `position: absolute; inset: 0` — they all occupy the exact same rectangle. Only one is visible at a time, except in Split view (`body.split`), where the raw editor and `#organised-view` sit side by side with `#split-divider` between them. The divider position is `--split` on `#editor-area` (20% to 80%).
 
 | Layer | Visible when |
 |---|---|
@@ -266,7 +272,7 @@ body (flex column, height: 100vh, overflow: hidden)
 | `#start-page` | Active tab is blank/untitled/unmodified |
 | `#drop-overlay` | File is being dragged over the window |
 
-Visibility is controlled by adding/removing the `.hidden` class (`display: none !important`). The `z-index` stacking is: `#drop-overlay` (10) > `#start-page` (1) > everything else (auto).
+Visibility is controlled by adding/removing the `.hidden` class (`display: none !important`). The exception is `.raw-editor.hidden`, which stays in the layout with `visibility: hidden` so its undo history survives view switches. The `z-index` stacking is: `#drop-overlay` (10) > `#start-page` (1) > everything else (auto).
 
 **Plugin implication:** if you want to change the editor's dimensions (e.g. add a gutter, a ruler, or a bottom padding zone), you need to add that space outside `#editor-area`, not inside it — everything inside fills the full inset.
 
@@ -354,6 +360,9 @@ The four background values form a light-to-dark (or dark-to-light) scale. `--bg`
 | Variable | Used on |
 |---|---|
 | `--sidebar-w` | Sidebar width (default `180px`). Change this to resize the sidebar. |
+| `--indent-step` | Indent per nesting level in Organised view (default `18px`). Read by `views.js` from the root element, so override it on `:root`; a value set on `body.theme-<id>` is ignored. Exports do not use it. |
+| `--zoom` | Content zoom from 0.5 to 2, set by `zoom.js`. Scales the raw editor, section blocks and slides, not the toolbars. |
+| `--split` | Width share of the raw editor in Split view (default `50%`). |
 
 ---
 
@@ -363,29 +372,32 @@ The four background values form a light-to-dark (or dark-to-light) scale. `--bg`
 
 | Selector | Description |
 |---|---|
-| `#titlebar` | Full drag region. `-webkit-app-region: drag` on it, `no-drag` on the buttons. |
-| `#titlebar-drag` | Left side — logo icon + app name + filename + modified dot. |
-| `#titlebar-controls` | Right side — minimize / maximize / close buttons. |
-| `#tabbar` | Tab row. Wraps to a new line when tabs overflow (no horizontal scroll). |
-| `.tab` | Individual tab. `flex: 1` so they share width equally. Max-width 200px. |
-| `.tab.active` | Active tab — accent top border via `::after`. |
-| `.tab-dot` | The `●` unsaved indicator inside a tab. |
-| `#toolbar` | Main toolbar. Wraps (`flex-wrap: wrap`) on narrow windows. |
-| `#toolbar-left` | File operation buttons and collapse/expand. |
-| `#view-switcher` | Raw / Organised pill. |
-| `#toolbar-right` | Find, Export, Zen, Theme buttons. |
-| `#statusbar` | Bottom bar. Fixed height 24px. |
+| `#tabbar` | Top row: identity, tabs, new-tab and window buttons. It is the drag region. |
+| `#tabbar-identity` | App name, file name and modified dot. |
+| `#titlebar-controls` | Minimize / maximize / close buttons. |
+| `.tab`, `.tab.active` | Tabs. The active one has an accent line on top. |
+| `.tab-dot` | The unsaved indicator inside a tab. |
+| `#toolbar` | Main toolbar with three zones: left, view switch, right. |
+| `#toolbar-left` | File buttons and collapse/expand. Icon-only below 1440px. |
+| `#view-switcher` | Centred Raw / Split / Organised pill. |
+| `#toolbar-right` | Find, Export, Float, Present, Zen, Theme and plugin buttons. Icon-only below 1100px. |
+| `.ic` | Inline SVG toolbar icon, drawn from symbols at the top of `renderer.html`. |
+| `#statusbar` | Counts, file name and `#zoom-control`. |
+
+Float keeps the window on top and fades it when it is neither hovered nor focused (IPC `set-float-mode`, handled in `main.js`; no fading on Linux).
+
+The Export menu offers HTML, PDF, Markdown (IPC `export-markdown`), copy as rich text and copy outline. Markdown output writes checklists as `- [ ]` / `- [x]`; the saved note is not changed.
 
 ### Editor chrome
 
 | Selector | Description |
 |---|---|
 | `#sidebar` | Left nav panel. Width controlled by `--sidebar-w`. Collapsing sets `width: 32px`. |
-| `#sidebar.collapsed` | Collapsed state — only the toggle button is visible. |
+| `#sidebar.collapsed` | Narrow rail of colored level dots. Zen mode uses it too. |
 | `#section-list` | Scrollable list of `.section-link` items. |
 | `.section-link` | One nav entry per `#section` in the file. `border-left` highlight on active. |
 | `#find-bar` | Hidden by default. Shown on Ctrl+F. Contains two inputs + nav buttons. |
-| `#fmt-toolbar` | Format buttons bar. Hidden by default, shown in Organised view. |
+| `#fmt-toolbar` | Format buttons bar, including Toggle Checklist. Shown in Split and Organised views. |
 
 ### Organised view — section blocks
 
@@ -400,10 +412,13 @@ Each section renders as:
     .section-head-title-zone      (flex:1 — clicking opens section edit textarea)
       .sec-title                  (the heading text, color from --md-h1/2/3...)
     .section-head-right           (tag + optional badge — collapse/expand on click)
-      .sec-tag                    (## or ### label, muted)
+      .sec-count                  (item count, collapsed blocks only)
+      .sec-tag                    (H1 to H6 badge, data-level attribute)
   .section-body                   (content area, background: --section-body)
   .section-body.hidden            (collapsed state — display:none)
 ```
+
+Rendering is incremental: `renderOrganised()` reuses a section block when its content and state are unchanged and it has not had focus. Otherwise the block is rebuilt.
 
 The three-zone header layout is intentional and load-bearing — it separates the collapse click target from the edit click target. Don't merge them or the click routing breaks.
 
@@ -414,10 +429,10 @@ Inside `.section-body`, the renderer creates these depending on the line type:
 | Class(es) | Created for |
 |---|---|
 | `.line-item` | Every content line |
-| `.line-item.done` | Checked-off bullet (`- item` that's been ticked) |
+| `.line-item.done` | Ticked checklist item (`- item`) |
 | `.line-item.arrow-line` | `=> note` or `-> note` lines |
-| `.check` | The checkbox span inside a bullet item |
-| `.bullet-dot` | The `–` prefix for bullet items |
+| `.check` | The checkbox span inside a `- ` checklist item (`.txt` and `.md`) |
+| `.bullet-dot` | The `•` of a `* ` bullet, or the number of a numbered item |
 | `.line-text` | The editable span. No `contenteditable` attr in display mode; `contenteditable="true"` set on click. |
 | `.empty-section` | Shown when a section has no content lines |
 | `.empty-section-parent` | Variant shown when section is a structural parent (has child headings) |
@@ -459,7 +474,7 @@ Inside `.line-text` and markdown elements:
 
 | Class | Added to | Meaning |
 |---|---|---|
-| `.hidden` | Many elements | `display:none !important` |
+| `.hidden` | Many elements | `display:none !important` (except `.raw-editor`, which uses `visibility:hidden`) |
 | `.active` | `.tab`, `.view-btn` | Currently selected |
 | `.open` | `.chevron` | Section is expanded (rotated 90°) |
 | `.dragging` | `.section-block` | Being dragged (opacity 0.35) |
@@ -477,11 +492,11 @@ Inside `.line-text` and markdown elements:
 
 1. `main.js` calls `plugins.js → discoverThemePlugins()` on launch.
 2. `discoverThemePlugins` reads `plugins/` (bundled) and `userData/plugins/` (user-installed), returns an array of `{ id, name, css }` objects.
-3. The array is passed to the renderer via IPC (`get-theme-plugins`).
+3. The array is passed to the renderer via IPC (`get-plugins`).
 4. `renderer.js` injects all plugin CSS strings into a single `<style id="plugin-theme-styles">` tag in `<head>`.
 5. When a theme is selected, `applyTheme(id)` strips all `theme-*` classes from `body` and adds `theme-<id>`. Because the plugin CSS is already in the page, the variables take effect immediately.
 
-**What this means for a layout plugin:** your plugin CSS is injected into `<head>` *after* `styles.css` is linked, so it has natural cascade priority. You can override any rule in `styles.css` without `!important` as long as your selectors have equal or higher specificity. The only things you can't change from plugin CSS alone are the HTML structure itself (the DOM), and anything hard-coded in `renderer.js` (e.g. the inline `style.marginLeft` used for section indentation).
+**What this means for a layout plugin:** your plugin CSS is injected into `<head>` *after* `styles.css` is linked, so it has natural cascade priority. You can override any rule in `styles.css` without `!important` as long as your selectors have equal or higher specificity. The only things you can't change from plugin CSS alone are the HTML structure itself (the DOM), and anything set from JavaScript (e.g. the inline `style.marginLeft` used for section indentation, whose step comes from `--indent-step` on `:root`).
 
 ---
 
@@ -507,7 +522,6 @@ Inside `.line-text` and markdown elements:
 
 ### Needs JS edits (`src/views.js`)
 
-- Changing the section indentation step (currently `18px` per level, hardcoded as `style.marginLeft` in `renderOrganised()`)
 - Changing how many columns the sidebar uses
 - Adding new view modes (`switchView()`)
 
@@ -515,9 +529,7 @@ Inside `.line-text` and markdown elements:
 
 ## Zen mode
 
-Zen mode adds `body.zen` class. The CSS hides: `#tabbar`, `#toolbar`, `#sidebar`, `#statusbar`, `#fmt-toolbar`, `#find-bar`. The titlebar stays visible (so the window is still draggable and closable). A "Press Esc to exit" hint fades in and then out over 4 seconds.
-
-If your theme wants to style zen mode differently (e.g. show a minimal ribbon instead of hiding the toolbar entirely), target `body.zen #toolbar` and override `display: none !important` with a higher-specificity rule.
+Zen mode adds `body.zen`. It hides the toolbar, format bar, find bar and tabs. The app name, window controls, `#zen-exit` button, dot rail and status bar stay. `Esc` or the button leaves it, and the sidebar returns to its previous state.
 
 ---
 
@@ -551,7 +563,7 @@ NOT set on `.section-link` (it would double up with the custom tooltip).
 | Surface | Font |
 |---|---|
 | UI chrome (buttons, labels, sidebar) | `'Segoe UI', system-ui, sans-serif` |
-| Raw editor textarea | `'Cascadia Code', 'Consolas', monospace` |
+| Raw editor textarea | `'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace` |
 | Section-edit textarea | Same monospace stack |
 | Status bar | Same as UI chrome |
 

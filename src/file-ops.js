@@ -100,7 +100,7 @@ function loadFileIntoTab(tab, rawContent, filePath) {
     uiMod.renderSidebar()
     uiMod.updateStatus()
     uiMod.refreshStartPage()
-    if (state.currentView === 'organised') viewsMod.renderOrganised()
+    if (state.currentView !== 'raw') viewsMod.renderOrganised()
   }
 }
 

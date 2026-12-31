@@ -9,6 +9,19 @@ const uiMod = require('./ui')
 const fileOpsMod = require('./file-ops')
 const exportMod = require('./export')
 const autocorrectMod = require('./autocorrect')
+require('./present')
+require('./zoom')
+require('./split')
+
+// In split view, refresh the cards shortly after typing in the raw editor
+let splitTimer = null
+dom.editorTextareas.addEventListener('input', () => {
+  clearTimeout(splitTimer)
+  splitTimer = setTimeout(() => {
+    // Skip while a card is being edited, so the edit is not interrupted
+    if (state.currentView === 'split' && document.activeElement?.classList.contains('raw-editor')) viewsMod.renderOrganised()
+  }, 150)
+})
 
 Object.assign(window, tabsMod, viewsMod, uiMod, fileOpsMod, exportMod)
 
@@ -17,13 +30,25 @@ document.getElementById('btn-min-win').addEventListener('click', () => ipcRender
 document.getElementById('btn-max-win').addEventListener('click', () => ipcRenderer.send('maximize-window'))
 document.getElementById('btn-close-win').addEventListener('click', () => ipcRenderer.send('close-window'))
 
+// Float Mode toggle (window behaviour lives in main.js)
+let floatMode = false
+document.getElementById('float-toggle').addEventListener('click', e => {
+  floatMode = !floatMode
+  e.currentTarget.querySelector('span').textContent = floatMode ? 'Float: On' : 'Float'
+  ipcRenderer.send('set-float-mode', floatMode)
+})
+
 // ── Theme / export toolbar buttons ──────────────────────────────────────
 dom.themeToggleBtn.addEventListener('click', e => { e.stopPropagation(); uiMod.openThemeMenu() })
 dom.exportToggleBtn.addEventListener('click', e => {
   e.stopPropagation()
   uiMod.showDropdown(dom.exportToggleBtn, [
     { label: 'Export as HTML…', onClick: exportMod.exportAsHTML },
-    { label: 'Export as PDF…', onClick: exportMod.exportAsPDF }
+    { label: 'Export as PDF…', onClick: exportMod.exportAsPDF },
+    { label: 'Export as Markdown…', onClick: exportMod.exportAsMarkdown },
+    { type: 'sep' },
+    { label: 'Copy as rich text', onClick: exportMod.copyAsRichText },
+    { label: 'Copy outline only', onClick: exportMod.copyOutline }
   ])
 })
 document.addEventListener('mousedown', e => { if (state.openDropdownEl && !state.openDropdownEl.contains(e.target)) uiMod.closeDropdown() })
@@ -177,7 +202,7 @@ document.addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'f') { e.preventDefault(); uiMod.openFindBar() }
     if (e.key.toLowerCase() === 'z' && e.shiftKey) { e.preventDefault(); uiMod.toggleZen() }
     
-    if (state.currentView === 'organised' && document.activeElement?.classList.contains('line-text')) {
+    if (state.currentView !== 'raw' && document.activeElement?.classList.contains('line-text')) {
       if (e.key === 'b') { e.preventDefault(); viewsMod.applyFormat('bold') }
       if (e.key === 'i') { e.preventDefault(); viewsMod.applyFormat('italic') }
       if (e.key === 'u') { e.preventDefault(); viewsMod.applyFormat('underline') }
@@ -202,6 +227,7 @@ async function init() {
     const prefs = await ipc.invoke('get-prefs')
     state.currentThemeId = prefs.theme
     state.recentFilesCache = prefs.recentFiles || []
+    state.recentInfo = prefs.recentInfo || {}
   } catch { /* prefs unavailable, fall back to defaults */ }
   try {
     const allPlugins = await ipc.invoke('get-plugins')

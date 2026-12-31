@@ -231,10 +231,27 @@ ipcMain.handle('open-recent-file', async (event, filePath) => {
   return { content, filePath }
 })
 
+// Section count and last-modified time for the start page's recent files
+function describeFiles(files) {
+  const info = {}
+  for (const fp of files) {
+    try {
+      const heading = fp.toLowerCase().endsWith('.md') ? /^#{1,6}\s+.+$/ : /^#+\s*.+$/
+      let inCode = false, sections = 0
+      for (const line of fs.readFileSync(fp, 'utf-8').split(/\r?\n/)) {
+        if (line.startsWith('```')) inCode = !inCode
+        else if (!inCode && heading.test(line)) sections++
+      }
+      info[fp] = { sections, modified: fs.statSync(fp).mtimeMs }
+    } catch {} // moved or deleted files are listed without details
+  }
+  return info
+}
+
 // ── Preferences ──────────────────────────────────────────────────────────
 ipcMain.handle('get-prefs', () => {
   const p = store.load()
-  return { theme: p.theme, recentFiles: p.recentFiles }
+  return { theme: p.theme, recentFiles: p.recentFiles, recentInfo: describeFiles(p.recentFiles) }
 })
 ipcMain.on('set-theme-pref', (event, themeId) => store.save({ theme: themeId }))
 
@@ -250,6 +267,17 @@ ipcMain.handle('export-html', async (event, { html, suggestedName }) => {
   })
   if (result.canceled) return null
   fs.writeFileSync(result.filePath, html, 'utf-8')
+  return result.filePath
+})
+
+ipcMain.handle('export-markdown', async (event, { text, suggestedName }) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  const result = await dialog.showSaveDialog(win, {
+    defaultPath: suggestedName || 'export.md',
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  })
+  if (result.canceled) return null
+  fs.writeFileSync(result.filePath, text, 'utf-8')
   return result.filePath
 })
 
@@ -295,6 +323,28 @@ ipcMain.on('maximize-window', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (win?.isMaximized()) win.unmaximize(); else win?.maximize()
 })
+// Float Mode keeps the window on top and fades it while it is not in use.
+// The cursor is polled because drag regions do not report mouse events.
+// setOpacity has no effect on Linux.
+ipcMain.on('set-float-mode', (event, enabled) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win) return
+  const { screen } = require('electron')
+  clearInterval(win._floatTimer)
+  win.setAlwaysOnTop(enabled, 'floating')
+  if (!enabled) { win.setOpacity(1); return }
+
+  win._floatTimer = setInterval(() => {
+    if (win.isDestroyed()) return
+    const { x, y } = screen.getCursorScreenPoint()
+    const b = win.getBounds()
+    const hovered = x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height
+    const opacity = hovered || win.isFocused() ? 1 : 0.3
+    if (Math.abs(win.getOpacity() - opacity) > 0.01) win.setOpacity(opacity)
+  }, 150)
+  win.once('closed', () => clearInterval(win._floatTimer))
+})
+
 ipcMain.on('close-window', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (win) { if (win._isModified) win.webContents.send('check-save-before-close'); else win.close() }

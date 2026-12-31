@@ -1,0 +1,21 @@
+/* Ivory: warm paper light theme with a burgundy accent. */
+body.theme-ivory {
+  color-scheme: light;
+  --bg: #fbf9f5; --bg2: #f5f3ef; --bg3: #efeeea; --bg4: #eae8e4;
+  --border: #d9c1c5; --border2: #867276;
+  --text: #1b1c1a; --text2: #544246; --text3: #867276;
+  --accent: #4e0424; --accent-bg: #f6e4e8; --accent-text: #4e0424;
+  --titlebar: #f5f3ef; --statusbar-bg: #f5f3ef; --statusbar-text: #544246;
+  --done-text: #867276; --check-border: #867276; --check-done-bg: #4e0424;
+  --drag-handle: #867276;
+  --section-head: #ffffff; --section-head-hover: #f5f3ef; --section-body: #ffffff;
+  --arrow-bg: #fff6ea; --arrow-border: #855400; --arrow-text: #462a00;
+  --md-h1: #4e0424; --md-h2: #855400; --md-h3: #135221;
+  --md-h4: #2b3a67; --md-h5: #544246; --md-h6: #6c5a5e;
+  --md-code: #6b1d3a; --md-quote: #135221; --md-bold: #1b1c1a; --md-italic: #544246;
+  --inline-edit-border: #4e0424; --inline-edit-bg: #ffffff; --fmt-bar: #f5f3ef;
+}
+/* The mockups use a solid pill for the selected view */
+body.theme-ivory .view-btn.active { background: var(--accent); color: #ffffff; }
+/* Headings stay dark, and the level badges carry the color */
+body.theme-ivory .section-head .sec-title { color: var(--text); }

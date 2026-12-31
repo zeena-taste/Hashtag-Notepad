@@ -11,32 +11,41 @@ function setEditorValue(ta, value) {
   if (!ta) return
   if (ta.value === value) return
 
-  // If the textarea is visible and focused, try the undo-friendly way first.
-  const isVisible = !!(ta.offsetWidth || ta.offsetHeight || ta.getClientRects().length)
+  // Try the undo-friendly way first. execCommand only writes to the focused
+  // element, so borrow focus for a moment and hand it back afterwards. This also
+  // works while Organised view has the raw editor hidden with visibility.
+  const previous = document.activeElement
+  const wasFocused = previous === ta
+  const start = ta.selectionStart
+  const end = ta.selectionEnd
+  let ok = false
 
-  if (isVisible && document.activeElement === ta) {
-    const start = ta.selectionStart
-    const end = ta.selectionEnd
+  if (!wasFocused) {
+    ta.style.visibility = 'visible'
+    ta.focus({ preventScroll: true })
+  }
 
+  if (document.activeElement === ta) {
     ta.select()
-
-    let ok = false
     try {
       ok = document.execCommand('insertText', false, value)
     } catch {
       ok = false
     }
-
-    if (ok && ta.value === value) {
-      try {
-        ta.setSelectionRange(start, end)
-      } catch {}
-      return
-    }
+    try {
+      ta.setSelectionRange(start, end)
+    } catch {}
   }
 
-  // This works even when the textarea is hidden, e.g. while Organised view
-  // is active and the raw editor has .hidden / display:none.
+  if (!wasFocused) {
+    ta.blur()
+    ta.style.visibility = ''
+    if (previous && previous !== document.body) previous.focus({ preventScroll: true })
+  }
+
+  if (ok && ta.value === value) return
+
+  // Fallback that writes the value without adding an undo step.
   try {
     ta.setRangeText(value, 0, ta.value.length, 'end')
     if (ta.value === value) return

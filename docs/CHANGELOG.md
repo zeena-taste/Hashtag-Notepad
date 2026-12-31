@@ -1,5 +1,27 @@
 # Changelog
 
+## 4.0.0
+**Added**
+- **Split view** with a draggable divider between the raw text and the cards.
+- **Presentation mode**: one section per slide, with arrow key navigation.
+- **Zoom** from 50% to 200% (status bar control, Ctrl +/-/0, Ctrl+scroll).
+- **Float Mode**: keeps the window on top and fades it when not in use (no fading on Linux).
+- **Toggle Checklist** button in the format toolbar.
+- **Export** to Markdown, copy as rich text and copy outline.
+- Numbered lists in Organised view and exports.
+- Section count and date in the start page's recent files.
+
+**Changed**
+- Redesigned toolbar, sidebar, cards, start page, dialogs and Zen mode.
+- `- ` lines are checklists and `* ` lines are plain bullets, in `.txt` and `.md`.
+- Organised view only rebuilds the sections that changed.
+- Indent width is set by the `--indent-step` CSS variable.
+- Exports use a light style with print rules.
+
+**Fixed**
+- Organised view edits can be undone from the raw editor.
+- Tabs display 4 characters wide in the raw editor.
+
 ## 3.9.0
 **Added**
 - Code Block Copy Button: Markdown code blocks now feature a hover-revealed "Copy" button in the top-right corner for quick clipboard copying.

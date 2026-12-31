@@ -39,16 +39,6 @@ function newTab(filePath = null, content = '', activate = true) {
     setTabModified(t, true)
     if (t.id === state.activeTabId) { uiMod.renderSidebar(); uiMod.updateStatus(); uiMod.refreshStartPage() }
   })
-  ta.addEventListener('keydown', e => {
-    if (e.key === 'Tab') {
-      e.preventDefault()
-      const s = ta.selectionStart, end = ta.selectionEnd
-      ta.value = ta.value.substring(0, s) + '  ' + ta.value.substring(end)
-      ta.selectionStart = ta.selectionEnd = s + 2
-      const t = state.tabs.find(x => x.textareaEl === ta)
-      if (t) setTabModified(t, true)
-    }
-  })
 
   const tabEl = document.createElement('div')
   tabEl.className = 'tab'

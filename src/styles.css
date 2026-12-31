@@ -4,6 +4,7 @@
    Tonal layering: bg (surface) → bg2 (container-low chrome) →
    bg3/bg4 (container-high/highest interaction). Depth via tone, not shadow. */
 :root {
+  --indent-step: 18px;
   --bg: #15121b; --bg2: #1d1a23; --bg3: #2c2832; --bg4: #37333d;
   --border: #494454; --border2: #958ea0;
   --text: #e7e0ed; --text2: #cbc3d7; --text3: #958ea0;
@@ -288,6 +289,7 @@ body.theme-light #btn-close-win:hover { background: #ba1a1a !important; color: #
 #editor-area { flex: 1; position: relative; overflow: hidden; min-width: 0; }
 #editor-textareas { position: absolute; inset: 0; }
 .raw-editor {
+  tab-size: 4;
 position: absolute; inset: 0; width: 100%; height: 100%;
 background: var(--bg); color: var(--text);
 border: none; outline: none; resize: none;
@@ -551,6 +553,9 @@ box-sizing: border-box;
 
 /* ── Utility ─ */
 .hidden { display: none !important; }
+
+/* Keep hidden editors in the layout so their undo history survives view switches */
+.raw-editor.hidden { display: block !important; visibility: hidden; pointer-events: none; }
 .empty-section { font-size: 12px; color: var(--text3); font-style: italic; padding: 4px 0; }
 .empty-section-parent { text-align: center; opacity: 0.6; }
 
@@ -570,21 +575,23 @@ box-sizing: border-box;
 
 /* ── Zen mode ── */
 /* Hide all chrome EXCEPT the tabbar (which we need for window dragging) */
-body.zen #toolbar, body.zen #sidebar,
-body.zen #statusbar, body.zen #fmt-toolbar, body.zen #find-bar { display: none !important; }
+body.zen #toolbar, body.zen #fmt-toolbar, body.zen #find-bar,
+body.zen #sidebar-toggle, body.zen .sidebar-resizer { display: none !important; }
 
-/* Make the tabbar invisible and hide the tabs/buttons, leaving only the drag region + window controls */
+/* Keep the identity and window controls in the tabbar, and hide the tabs */
 body.zen #tabbar {
   background: transparent;
   border-bottom: none;
 }
-body.zen #tabbar-identity,
 body.zen #tab-list,
 body.zen #tab-new {
   display: none !important;
 }
 
-body.zen #organised-view { max-width: 760px; margin: 0 auto; }
+/* The view already centres its cards with padding */
+body.zen #organised-view { max-width: none; }
+#zen-exit { display: none; margin-left: auto; align-self: center; -webkit-app-region: no-drag; }
+body.zen #zen-exit { display: inline-flex; }
 body.zen #zen-hint { display: flex; }
 
 #zen-hint {
@@ -677,3 +684,98 @@ body.zen #zen-hint { display: flex; }
   background: var(--bg3);
   color: var(--text);
 }
+/* App frame (V4 layout). Colors come from the theme variables. */
+.ic { width: 14px; height: 14px; flex-shrink: 0; }
+#toolbar { min-height: 42px; padding: 0 12px; }
+#toolbar-left, #toolbar-right { flex: 1; }
+#toolbar-right { justify-content: flex-end; }
+.tb-btn, .view-btn, .fmt-btn { display: inline-flex; align-items: center; gap: 6px; }
+#view-switcher { display: flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 999px; }
+.view-btn { border: none; border-radius: 999px; padding: 3px 12px; }
+#fmt-toolbar:not(.hidden) { display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; }
+.fmt-label { text-transform: uppercase; font-weight: 700; letter-spacing: .08em; }
+.fmt-btn { justify-content: center; min-width: 28px; border-color: transparent; background: transparent; }
+.fmt-hint { margin-left: auto; }
+#app-name::before { content: '#'; display: inline-block; width: 18px; margin-right: 8px; border-radius: 4px; text-align: center; background: var(--accent-bg); color: var(--accent-text); }
+.tab.active { box-shadow: inset 0 2px 0 var(--accent); }
+#sidebar-title { text-transform: uppercase; letter-spacing: .08em; }
+#sidebar:not(.collapsed) .section-link { margin: 1px 8px; border-radius: 4px; }
+#sidebar:not(.collapsed) .sl-tag { display: none; }
+#sidebar:not(.collapsed) .sl-label::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: currentColor; }
+#statusbar #status-file { margin-left: auto; }
+#statusbar .status-sep:has(+ #status-file) { display: none; }
+#toolbar-left { flex-wrap: nowrap; }
+/* Icon-only buttons when the window is narrow */
+@media (max-width: 1150px) { #toolbar-left .tb-btn span { display: none; } }
+@media (max-width: 760px) { #toolbar .tb-btn span, #toolbar .view-btn span, .fmt-hint { display: none; } }
+
+/* Organised view cards (V4 layout) */
+#organised-view { padding: 24px max(16px, calc((100% - 760px) / 2)); }
+.section-block { border-radius: 8px; }
+.section-head, .section-head:hover { background: var(--section-body); }
+.section-block.has-children > .section-head > .section-head-left { border-left: none; padding-left: 12px; }
+.section-body { border-top: none; padding: 0 16px 14px 36px; }
+.sec-title { font-size: 1.15em; }
+.sec-count { font-size: 11px; color: var(--text3); }
+.sec-tag { min-width: 26px; padding: 2px 6px; border-radius: 4px; text-align: center; font-family: 'JetBrains Mono', Consolas, monospace; font-weight: 700; background: var(--md-h1); color: var(--bg); }
+.sec-tag[data-level="2"] { background: var(--md-h2); }
+.sec-tag[data-level="3"] { background: var(--md-h3); }
+.sec-tag[data-level="4"] { background: var(--md-h4); }
+.sec-tag[data-level="5"] { background: var(--md-h5); }
+.sec-tag[data-level="6"] { background: var(--md-h6); }
+.line-item { padding: 3px 0; gap: 10px; }
+.check { width: 15px; height: 15px; }
+.line-item.done .check { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+
+/* Start page and overlays (V4 layout) */
+#start-page-inner { width: min(640px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px); overflow-y: auto; }
+#start-page-title, #start-page-hint, #start-page-actions, #start-page-recent-title { text-align: left; }
+#start-page-recent-list { max-height: 300px; border: 1px solid var(--border); border-radius: 8px; gap: 0; }
+.start-recent-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; padding: 10px 14px; border-radius: 0; flex-shrink: 0; }
+.start-recent-item + .start-recent-item { border-top: 1px solid var(--border); }
+.start-recent-name, .start-recent-path { grid-column: 1; }
+.start-recent-meta { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 11px; color: var(--text3); }
+#find-bar:not(.hidden) { padding-left: 12px; padding-right: 12px; }
+#find-bar input { border-radius: 6px; }
+#save-dialog-box, #table-builder-box { border-radius: 10px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35); }
+#save-dialog-buttons button:first-child, #table-builder-buttons button:first-child { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+#drop-label { padding: 24px 40px; border: 2px dashed var(--accent); border-radius: 12px; background: var(--bg2); }
+.dropdown-menu { border-radius: 8px; padding: 6px; min-width: 200px; }
+.dropdown-item { border-radius: 6px; padding-top: 7px; padding-bottom: 7px; }
+
+/* Presentation mode */
+#present { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+body.presenting #tab-list, body.presenting #tab-new { visibility: hidden; }
+#present-bar, #present-nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; }
+#present-count { font-size: 12px; color: var(--text3); }
+#present-nav button:disabled { opacity: 0.35; cursor: default; }
+#present-stage { flex: 1; display: flex; overflow: auto; padding: 0 20px; }
+#present-card { margin: auto; width: min(760px, 100%); padding: 32px 40px; border: 1px solid var(--border); border-radius: 12px; background: var(--section-body); font-size: 18px; line-height: 1.7; }
+#present-card h2 { margin: 0 0 18px; color: var(--accent); }
+#present-card .exp-done { color: var(--done-text); text-decoration: line-through; }
+#present-card .exp-arrow { color: var(--arrow-text); }
+#present-card .exp-code { padding: 10px; border-radius: 6px; background: var(--bg3); white-space: pre-wrap; }
+#present-card .exp-table { border-collapse: collapse; }
+#present-card .exp-table td, #present-card .exp-table th { border: 1px solid var(--border); padding: 6px 10px; }
+
+/* Split view */
+body.split #editor-textareas { right: calc(100% - var(--split, 50%)); }
+body.split #organised-view { left: var(--split, 50%); padding: 16px; }
+#split-divider { display: none; position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 7px; margin-left: -3px; z-index: 6; cursor: col-resize; touch-action: none; background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat; }
+#split-divider:hover, #split-divider:active { background-size: 3px 100%; background-image: linear-gradient(var(--accent), var(--accent)); }
+body.split #split-divider { display: block; }
+/* Keep the toolbar on one row at the default window width */
+@media (max-width: 1100px) { #toolbar-right .tb-btn span { display: none; } }
+
+/* Zoom: only note content scales, not the toolbars or sidebar */
+.raw-editor { font-size: calc(13px * var(--zoom, 1)); line-height: calc(22px * var(--zoom, 1)); }
+.section-block, #present-card { zoom: var(--zoom, 1); }
+#zoom-control { display: flex; align-items: center; gap: 4px; margin-left: 16px; }
+#zoom-control button { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0 5px; border-radius: 3px; }
+#zoom-control button:hover { background: var(--bg3); }
+#zoom-level { min-width: 44px; text-align: right; }
+#zoom-range { width: 90px; height: 3px; accent-color: var(--accent); }
+
+/* Each side is at least as wide as its buttons, so they never slide under the view switch */
+#toolbar-left, #toolbar-right { min-width: max-content; }
+@media (max-width: 1440px) { #toolbar-left .tb-btn span { display: none; } }

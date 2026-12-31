@@ -400,10 +400,20 @@ function renderMdLines(lines, body) {
     if (lm) {
       const depth = Math.min(8, Math.floor(lm[1].replace(/\t/g, '  ').length / 2))
       const item = document.createElement('div'); item.className = 'line-item'
-      if (depth) { item.style.marginLeft = (depth * 18) + 'px'; item.classList.add('nested') }
+      if (depth) { item.style.marginLeft = (depth * indentStep()) + 'px'; item.classList.add('nested') }
       const dot = document.createElement('span'); dot.className = 'bullet-dot'; dot.textContent = '–'
       const txt = document.createElement('span'); txt.appendChild(renderMdInline(lm[2]))
       item.appendChild(dot); item.appendChild(txt); body.appendChild(item); i++; continue
+    }
+    // Numbered list item: keep the number the user typed
+    const nm = line.match(/^([ \t]*)(\d+)\. (.*)$/)
+    if (nm) {
+      const depth = Math.min(8, Math.floor(nm[1].replace(/\t/g, '  ').length / 2))
+      const item = document.createElement('div'); item.className = 'line-item'
+      if (depth) { item.style.marginLeft = (depth * indentStep()) + 'px'; item.classList.add('nested') }
+      const num = document.createElement('span'); num.className = 'bullet-dot'; num.textContent = nm[2] + '.'
+      const txt = document.createElement('span'); txt.appendChild(renderMdInline(nm[3]))
+      item.appendChild(num); item.appendChild(txt); body.appendChild(item); i++; continue
     }
     if (line.match(/^-{3,}$/) || line.match(/^\*{3,}$/)) { const hr = document.createElement('div'); hr.className = 'md-hr'; body.appendChild(hr); i++; continue }
     if (line.trim() === '') { const sp = document.createElement('div'); sp.style.height = '6px'; body.appendChild(sp); i++; continue }
@@ -459,23 +469,50 @@ function reorderSections(from, to) {
   tabsMod.setTabModified(t, true); renderOrganised(); uiMod.updateStatus()
 }
 
+// Indent width per nesting level, defined in styles.css
+function indentStep() {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--indent-step')) || 18
+}
+
 function renderOrganised() {
   const t = tabsMod.activeTab()
-  dom.organisedView.innerHTML = ''
-  if (!t) return
+  const view = dom.organisedView
+  if (!t) { view.innerHTML = ''; return }
   const sections = parseContent(t.textareaEl.value, t.isMd)
   uiMod.renderSidebar()
   const ordered = applyOrder(sections, t).filter(s => s.title)
+  // Blocks from the last render, so unchanged sections can be reused
+  const existing = new Map([...view.children].map(el => [el.sectionKey, el]))
+  const seenTitles = new Map()
+  const blocks = []
   ordered.forEach((s, idx) => {
     const isCollapsed = t.collapsedSections.has(s.title)
     // A section "has children" when the very next section (in display order)
     // is nested deeper than it — i.e. this heading is really an organisational
     // parent, not a leaf meant to hold its own checklist items.
     const hasChildren = idx + 1 < ordered.length && ordered[idx + 1].level > s.level
+    // Titles can repeat, so the key also counts how many times one has appeared
+    const occurrence = seenTitles.get(s.title) || 0
+    seenTitles.set(s.title, occurrence + 1)
+    const key = JSON.stringify([t.id, s.title, occurrence])
+    // Everything that affects how this block looks or behaves
+    const signature = JSON.stringify([t.isMd, s.level, s.tag, s.lines, hasChildren, isCollapsed,
+      s.lines.map((_, n) => t.doneLines.has(s.title + '::' + n))])
+
+    const previous = existing.get(key)
+    if (previous && !previous.needsRebuild && previous.signature === signature) {
+      previous.ordered = ordered
+      blocks.push(previous)
+      return
+    }
+
     const block = document.createElement('div')
+    block.sectionKey = key; block.signature = signature; block.ordered = ordered
+    // Editing changes the DOM in place, so rebuild any block that has had focus
+    block.addEventListener('focusin', () => { block.needsRebuild = true })
     block.className = 'section-block' + (hasChildren ? ' has-children' : '')
     block.id = 'sec-' + s.title; block.dataset.title = s.title
-    block.style.marginLeft = (Math.max(0, (s.level || 1) - 1) * 18) + 'px'
+    block.style.marginLeft = (Math.max(0, (s.level || 1) - 1) * indentStep()) + 'px'
     block.draggable = true
     const cc = t.isMd ? uiMod.headingColorClass(s.level) : ''
     const head = document.createElement('div')
@@ -503,7 +540,15 @@ function renderOrganised() {
     rightZone.className = 'section-head-right'
     const tagSpan = document.createElement('span')
     tagSpan.className = 'sec-tag'
-    tagSpan.textContent = s.tag
+    tagSpan.textContent = 'H' + s.level
+    tagSpan.dataset.level = s.level
+    // Collapsed cards show how much they are hiding
+    if (isCollapsed) {
+      const count = s.lines.filter(l => l.trim()).length
+      const countSpan = document.createElement('span'); countSpan.className = 'sec-count'
+      countSpan.textContent = count + (count === 1 ? ' item' : ' items')
+      rightZone.appendChild(countSpan)
+    }
     rightZone.appendChild(tagSpan)
     if (hasChildren) {
       const badge = document.createElement('span')
@@ -521,7 +566,7 @@ function renderOrganised() {
       if (!state.dragFromHandle) { e.preventDefault(); return }
       state.dragSrc = block; block.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'
       e.dataTransfer.setData('application/x-section', block.dataset.title)
-      state.dragGroup = getSubtreeTitles(ordered, s.title)
+      state.dragGroup = getSubtreeTitles(block.ordered, s.title)
       state.dragGroup.forEach(title => { if (title !== s.title) document.getElementById('sec-' + title)?.classList.add('dragging-child') })
     })
     block.addEventListener('dragend', () => {
@@ -541,7 +586,14 @@ function renderOrganised() {
     })
     const body = document.createElement('div'); body.className = 'section-body' + (isCollapsed ? ' hidden' : '')
     buildBody(body, s, hasChildren)
-    block.appendChild(head); block.appendChild(body); dom.organisedView.appendChild(block)
+    block.appendChild(head); block.appendChild(body); blocks.push(block)
+  })
+
+  // Remove outdated blocks, then insert or move only the ones out of place
+  const keep = new Set(blocks)
+  ;[...view.children].forEach(el => { if (!keep.has(el)) el.remove() })
+  blocks.forEach((block, n) => {
+    if (view.children[n] !== block) view.insertBefore(block, view.children[n] || null)
   })
 }
 document.addEventListener('mouseup', () => { state.dragFromHandle = false })
@@ -563,6 +615,28 @@ function buildBody(body, s, hasChildren) {
     const line = lines[i]
     if (line.startsWith('```')) { if (inCode) { body.appendChild(makeCodeBlock(codeLines)); codeLines = []; inCode = false } else { inCode = true } i++; continue }
     if (inCode) { codeLines.push(line); i++; continue }
+    // "- " is a checklist item and "* " is a plain bullet, in .txt and .md files
+    const list = line.match(/^([ \t]*)([-*]) (.*)$/)
+    if (list) {
+      const [, indent, marker, rawContent] = list
+      const depth = Math.min(8, Math.floor(indent.replace(/\t/g, '  ').length / 2))
+      const lineIdx = i, key = s.title + '::' + lineIdx
+      const item = document.createElement('div'); item.className = 'line-item'
+      if (depth) { item.style.marginLeft = (depth * indentStep()) + 'px'; item.classList.add('nested') }
+      const mark = document.createElement('span')
+      if (marker === '-') {
+        const isDone = t.doneLines.has(key)
+        if (isDone) item.classList.add('done')
+        mark.className = 'check'; mark.textContent = isDone ? '✓' : ''
+        mark.onclick = e => { e.stopPropagation(); toggleDone(key) }
+      } else {
+        mark.className = 'bullet-dot'; mark.textContent = '•'
+      }
+      const txt = makeEditableSpan(rawContent, (val) => commitInlineEdit(s.title, lineIdx, indent + marker + ' ' + val))
+      txt.lineRef = { title: s.title, line: lineIdx }
+      item.appendChild(mark); item.appendChild(txt); body.appendChild(item); i++; continue
+    }
+
     if (t.isMd) {
       if (isTableRow(line)) {
         const { tableLines, endIdx } = parseTable(lines, i)
@@ -578,13 +652,12 @@ function buildBody(body, s, hasChildren) {
       i = endIdx; continue
     }
 
-    const key = s.title + '::' + i, isDone = t.doneLines.has(key)
       if (line.trim() === '') { const sp = document.createElement('div'); sp.style.height = '6px'; body.appendChild(sp); i++; continue }
       // ── nesting: 2 spaces (or a tab) per level ──
       const ws = line.match(/^[ \t]*/)[0]
       const depth = Math.min(8, Math.floor(ws.replace(/\t/g, '  ').length / 2))
       const rest = line.slice(ws.length)
-      const applyNest = (el) => { if (depth) { el.style.marginLeft = (depth * 18) + 'px'; el.classList.add('nested') } }
+      const applyNest = (el) => { if (depth) { el.style.marginLeft = (depth * indentStep()) + 'px'; el.classList.add('nested') } }
 
       if (rest.startsWith('=> ') || rest.startsWith('-> ')) {
         const prefix = rest.startsWith('=> ') ? '=> ' : '-> '
@@ -595,21 +668,24 @@ function buildBody(body, s, hasChildren) {
         const txt = makeEditableSpan(rawContent, (val) => commitInlineEdit(s.title, lineIdx, ws + prefix + val))
         item.appendChild(txt); body.appendChild(item); i++; continue
       }
-      if (rest.startsWith('- ')) {
-        const rawContent = rest.slice(2)
+      // Numbered list item: the number stays fixed, only the text is editable
+      const numbered = rest.match(/^(\d+)\. (.*)$/)
+      if (numbered) {
+        const [, number, rawContent] = numbered
         const lineIdx = i
-        const item = document.createElement('div'); item.className = 'line-item' + (isDone ? ' done' : '')
+        const item = document.createElement('div'); item.className = 'line-item'
         applyNest(item)
-        const chk = document.createElement('span'); chk.className = 'check'; chk.textContent = isDone ? '✓' : ''
-        chk.onclick = e => { e.stopPropagation(); toggleDone(key) }
-        const txt = makeEditableSpan(rawContent, (val) => commitInlineEdit(s.title, lineIdx, ws + '- ' + val))
-        item.appendChild(chk); item.appendChild(txt); body.appendChild(item); i++; continue
+        const num = document.createElement('span'); num.className = 'bullet-dot'; num.textContent = number + '.'
+        const txt = makeEditableSpan(rawContent, (val) => commitInlineEdit(s.title, lineIdx, ws + number + '. ' + val))
+        txt.lineRef = { title: s.title, line: lineIdx }
+        item.appendChild(num); item.appendChild(txt); body.appendChild(item); i++; continue
       }
       // Plain line
       const lineIdx = i
       const item = document.createElement('div'); item.className = 'line-item'
       applyNest(item)
       const txt = makeEditableSpan(rest, (val) => commitInlineEdit(s.title, lineIdx, ws + val))
+      txt.lineRef = { title: s.title, line: lineIdx }
  item.appendChild(txt); body.appendChild(item); i++
   }
   if (inCode) { body.appendChild(makeCodeBlock(codeLines)) }
@@ -681,7 +757,7 @@ function applyFormat(type) {
   const [open, close] = wrappers[type]
 
   // ── Organised view: wrap selected text inside the active editable span ──
-  if (state.currentView === 'organised') {
+  if (state.currentView !== 'raw') {
     const active = document.activeElement
     if (!active || active.contentEditable !== 'true') return
     const sel = window.getSelection()
@@ -708,6 +784,52 @@ function applyFormat(type) {
   uiMod.renderSidebar(); uiMod.updateStatus()
 }
 
+// ── Checklist toggle ───────────────────────────────────────────────────────
+// Turns a line into a "- " checklist item, or back into plain text
+function toChecklist(line, makeItem) {
+  const [, indent, rest] = line.match(/^([ \t]*)(.*)$/)
+  const text = rest.replace(/^([-*] |\d+\. )/, '')
+  return indent + (makeItem ? '- ' : '') + text
+}
+const isChecklist = line => /^[ \t]*- /.test(line)
+
+function toggleChecklist() {
+  const active = document.activeElement
+  if (!active) return
+
+  // Section edit box: toggle every line touched by the cursor or selection
+  if (active.classList.contains('section-edit-area')) {
+    const { value, selectionStart, selectionEnd } = active
+    const from = selectionStart === 0 ? 0 : value.lastIndexOf('\n', selectionStart - 1) + 1
+    let to = value.indexOf('\n', selectionEnd)
+    if (to === -1) to = value.length
+    const lines = value.slice(from, to).split('\n')
+    const makeItem = !lines.filter(l => l.trim()).every(isChecklist) || !value.slice(from, to).trim()
+    const result = lines.map(l => (l.trim() || lines.length === 1) ? toChecklist(l, makeItem) : l).join('\n')
+    active.setSelectionRange(from, to)
+    document.execCommand('insertText', false, result)
+    return
+  }
+
+  // Single line being edited in place
+  const t = tabsMod.activeTab()
+  if (!t || !active.lineRef) return
+  const { title, line } = active.lineRef
+  const section = parseContent(t.textareaEl.value, t.isMd).find(s => s.title === title)
+  if (!section) return
+  const indent = section.lines[line].match(/^[ \t]*/)[0]
+  const marker = section.lines[line].slice(indent.length).match(/^([-*] |\d+\. )?/)[0]
+  const current = indent + marker + active.textContent
+  const updated = toChecklist(current, !isChecklist(current))
+
+  // Leave edit mode first so the blur handler does not commit the old text
+  active.removeAttribute('contenteditable')
+  active.blur()
+  if (!isChecklist(updated)) t.doneLines.delete(title + '::' + line)
+  commitInlineEdit(title, line, updated)
+  renderOrganised()
+}
+
 // ── Done / collapse / expand ───────────────────────────────────────────────
 function toggleDone(key) {
   const t = tabsMod.activeTab(); if (!t) return
@@ -725,13 +847,13 @@ function collapseAll() {
   const t = tabsMod.activeTab(); if (!t) return
   parseContent(t.textareaEl.value, t.isMd).filter(s => s.title).forEach(s => t.collapsedSections.add(s.title))
   tabsMod.setTabModified(t, true)
-  if (state.currentView === 'organised') renderOrganised()
+  if (state.currentView !== 'raw') renderOrganised()
 }
 function expandAll() {
   const t = tabsMod.activeTab(); if (!t) return
   t.collapsedSections.clear()
   tabsMod.setTabModified(t, true)
-  if (state.currentView === 'organised') renderOrganised()
+  if (state.currentView !== 'raw') renderOrganised()
 }
 
 // ── View ───────────────────────────────────────────────────────────────────
@@ -747,10 +869,13 @@ function switchView(view) {
   state.currentView = view
   document.getElementById('btn-raw').classList.toggle('active', view === 'raw')
   document.getElementById('btn-organised').classList.toggle('active', view === 'organised')
-  state.tabs.forEach(x => x.textareaEl.classList.toggle('hidden', view !== 'raw' || x.id !== state.activeTabId))
-  dom.organisedView.classList.toggle('hidden', view !== 'organised')
-  dom.fmtToolbar.classList.toggle('hidden', view !== 'organised')
-  if (view === 'organised') renderOrganised()
+  state.tabs.forEach(x => x.textareaEl.classList.toggle('hidden', view === 'organised' || x.id !== state.activeTabId))
+  // Split shows the raw editor and the cards side by side
+  document.getElementById('btn-split').classList.toggle('active', view === 'split')
+  document.body.classList.toggle('split', view === 'split')
+  dom.organisedView.classList.toggle('hidden', view === 'raw')
+  dom.fmtToolbar.classList.toggle('hidden', view === 'raw')
+  if (view !== 'raw') renderOrganised()
   else uiMod.renderSidebar()
 }
 
@@ -783,6 +908,7 @@ module.exports.commitSectionEdit = commitSectionEdit
 module.exports.commitInlineEdit = commitInlineEdit
 module.exports.applyFormat = applyFormat
 module.exports.toggleDone = toggleDone
+module.exports.toggleChecklist = toggleChecklist
 module.exports.toggleSection = toggleSection
 module.exports.collapseAll = collapseAll
 module.exports.expandAll = expandAll

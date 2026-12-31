@@ -69,6 +69,8 @@ body.theme-my-theme {
 }
 ```
 
+`--indent-step` must be set on `:root`; it is ignored inside `body.theme-<id>`. Zoom and split width are user settings (`--zoom`, `--split`), so themes should not set them.
+
 See `plugins/nord/theme.css` or `plugins/solarized-dark/theme.css` for complete examples.
 
 ---
@@ -95,7 +97,13 @@ module.exports = {
 
 ### The HashtagNotepadAPI
 
-The `api` object passed to `onload()` provides safe access to the app.
+The `api` object passed to `onload()` gives access to the app.
+
+> **Current limitations**
+> * `api.workspace` does not work yet: `getActiveText()` returns `undefined` and `setActiveText()` does not update the editor. The examples below that use it will not work until this is fixed.
+> * The app does not emit any events yet, including `text-changed`. Only events that plugins emit are delivered.
+> * `onunload()` is never called.
+> * `api.mcp.registerTool()` records the tool, but no AI client can reach it yet.
 
 ---
 
@@ -160,7 +168,7 @@ api.mcp.registerTool(
 )
 ```
 
-This makes the tool available to MCP-compatible AI clients.
+This is intended to expose the tool to MCP-compatible AI clients in the future.
 
 ---
 
@@ -281,19 +289,9 @@ Drop the folder into the app's user plugins directory. It will be picked up on t
 
 ## Security Notes
 
-Connector plugins run in the renderer process with access to:
+**Connector plugins are not sandboxed. Only install plugins you trust.**
 
-* The DOM and UI
-* The HashtagNotepadAPI
-* Browser APIs such as `localStorage`
-
-### Plugins CANNOT
-
-* Access Node.js modules directly (`require()` is blocked)
-* Access the filesystem directly
-* Execute arbitrary system commands
-
-This keeps plugins safe to install from the community while still being powerful.
+They run in the renderer process, where Node integration is enabled. The `require()` given to a plugin throws, but `window.require` is still reachable, so a plugin can read and write files and run system commands.
 
 ---
 

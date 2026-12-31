@@ -87,7 +87,7 @@ function observeSectionBlocks() {
 function jumpToSection(title) {
   const t = tabsMod.activeTab(); if (!t) return
   highlightActiveLink(title)
-  if (state.currentView === 'organised') {
+  if (state.currentView !== 'raw') {
     const el = document.getElementById('sec-' + title)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   } else {
@@ -165,6 +165,8 @@ function initSidebarResize() {
 function toggleZen() {
   state.zenMode = !state.zenMode
   document.body.classList.toggle('zen', state.zenMode)
+  // Zen shows the narrow dot rail, then restores the previous sidebar state
+  dom.sidebar.classList.toggle('collapsed', state.zenMode || state.sidebarCollapsed)
   if (state.zenMode) {
     // Re-trigger the CSS fade animation by replacing the node with a fresh clone
     const hint = document.getElementById('zen-hint')
@@ -308,6 +310,13 @@ function renderStartPageList() {
     const row = document.createElement('div')
     row.className = 'start-recent-item'
     row.innerHTML = `<span class="start-recent-name">${escapeHtml(path.basename(fp))}</span><span class="start-recent-path">${escapeHtml(fp)}</span>`
+    const info = (state.recentInfo || {})[fp]
+    if (info) {
+      const meta = document.createElement('span'); meta.className = 'start-recent-meta'
+      const date = new Date(info.modified).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      meta.textContent = `${info.sections} ${info.sections === 1 ? 'section' : 'sections'} · ${date}`
+      row.appendChild(meta)
+    }
     row.addEventListener('click', async () => {
       const r = await ipc.invoke('open-recent-file', fp)
       if (r) fileOpsMod.loadIntoTabSmart(r.content, r.filePath)

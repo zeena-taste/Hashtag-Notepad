@@ -8,6 +8,8 @@
 </head>
 <body>
 
+<svg class="hidden" aria-hidden="true"><symbol id="i-new" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v10h10V7M10 2h4v4M14 2L8 8"/></symbol><symbol id="i-open" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13V3h4l2 2h6v2M2 13l2-6h11l-2 6z"/></symbol><symbol id="i-save" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2h8l3 3v9H2V2zM5 2v4h5V2M5 14V9h6v5"/></symbol><symbol id="i-fold" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l3 3 3-3M5 14l3-3 3 3"/></symbol><symbol id="i-unfold" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol><symbol id="i-find" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM10 10l4 4"/></symbol><symbol id="i-export" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2M5 5l3-3 3 3M3 8v6h10V8"/></symbol><symbol id="i-float" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h4l-1 5 3 3H4l3-3zM8 10v4"/></symbol><symbol id="i-zen" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></symbol><symbol id="i-raw" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4L1 8l4 4M11 4l4 4-4 4"/></symbol><symbol id="i-org" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12v4H2zM2 9h12v4H2z"/></symbol><symbol id="i-table" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12v10H2zM2 7h12M8 7v6"/></symbol><symbol id="i-saveas" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14H2V2h8l3 3v2M5 2v4h5M9 15v-2l4-4 2 2-4 4z"/></symbol></svg>
+
 <!-- ── Tab bar — top chrome: identity + tabs + window controls (drag region) ── -->
 <div id="tabbar">
   <div id="tabbar-identity">
@@ -18,6 +20,7 @@
   </div>
   <div id="tab-list"></div>
   <button id="tab-new" onclick="newTab()" title="New tab (Ctrl+T)">+</button>
+  <button id="zen-exit" class="tb-btn" onclick="toggleZen()" title="Exit focus mode (Esc)">Exit Zen</button>
   <!-- WINDOW CONTROLS -->
   <div id="titlebar-controls">
     <button id="btn-min-win" title="Minimize">
@@ -35,23 +38,25 @@
 <!-- ── Toolbar ── -->
 <div id="toolbar">
   <div id="toolbar-left">
-    <button class="tb-btn" onclick="newWindow()">New Window</button>
-    <button class="tb-btn" onclick="openFile()">Open</button>
-    <button class="tb-btn" onclick="saveFile()">Save</button>
-    <button class="tb-btn" onclick="saveAs()">Save As</button>
+    <button class="tb-btn" onclick="newWindow()" title="New Window"><svg class="ic" aria-hidden="true"><use href="#i-new"/></svg><span>New Window</span></button>
+    <button class="tb-btn" onclick="openFile()" title="Open"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg><span>Open</span></button>
+    <button class="tb-btn" onclick="saveFile()" title="Save"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button>
+    <button class="tb-btn" onclick="saveAs()" title="Save As"><svg class="ic" aria-hidden="true"><use href="#i-saveas"/></svg><span>Save As</span></button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" onclick="collapseAll()">Collapse all</button>
-    <button class="tb-btn" onclick="expandAll()">Expand all</button>
-    <div class="tb-sep"></div>
-    <div id="view-switcher">
-      <button id="btn-raw" class="view-btn active" onclick="switchView('raw')">Raw</button>
-      <button id="btn-organised" class="view-btn" onclick="switchView('organised')">Organised</button>
-    </div>
+    <button class="tb-btn" onclick="collapseAll()" title="Collapse"><svg class="ic" aria-hidden="true"><use href="#i-fold"/></svg><span>Collapse</span></button>
+    <button class="tb-btn" onclick="expandAll()" title="Expand"><svg class="ic" aria-hidden="true"><use href="#i-unfold"/></svg><span>Expand</span></button>
+  </div>
+  <div id="view-switcher">
+    <button id="btn-raw" class="view-btn active" onclick="switchView('raw')"><svg class="ic" aria-hidden="true"><use href="#i-raw"/></svg><span>Raw</span></button>
+    <button id="btn-split" class="view-btn" onclick="switchView('split')" title="Raw and Organised side by side"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v10H2zM8 3v10"/></svg><span>Split</span></button>
+      <button id="btn-organised" class="view-btn" onclick="switchView('organised')"><svg class="ic" aria-hidden="true"><use href="#i-org"/></svg><span>Organised</span></button>
   </div>
   <div id="toolbar-right">
-    <button class="tb-btn" onclick="openFindBar()" title="Find &amp; Replace (Ctrl+F)">Find</button>
-    <button id="export-toggle" class="tb-btn">Export</button>
-    <button class="tb-btn" onclick="toggleZen()" title="Focus mode (Ctrl+Shift+Z)">Zen</button>
+    <button class="tb-btn" onclick="openFindBar()" title="Find &amp; Replace (Ctrl+F)"><svg class="ic" aria-hidden="true"><use href="#i-find"/></svg><span>Find</span></button>
+    <button id="export-toggle" class="tb-btn" title="Export"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg><span>Export</span></button>
+    <button id="float-toggle" class="tb-btn" title="Keep this window on top"><svg class="ic" aria-hidden="true"><use href="#i-float"/></svg><span>Float</span></button>
+    <button id="present-toggle" class="tb-btn" title="Present sections one at a time"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H2zM8 11v3M5 14h6"/></svg><span>Present</span></button>
+    <button class="tb-btn" onclick="toggleZen()" title="Focus mode (Ctrl+Shift+Z)"><svg class="ic" aria-hidden="true"><use href="#i-zen"/></svg><span>Zen</span></button>
     <button id="theme-toggle" title="Theme">
       <svg id="icon-sun" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 0.5v2M7 11.5v2M0.5 7h2M11.5 7h2M2.4 2.4l1.4 1.4M10.2 10.2l1.4 1.4M11.6 2.4l-1.4 1.4M3.8 10.2l-1.4 1.4" stroke="currentColor" stroke-width="1.2"/></svg>
       <svg id="icon-moon" class="hidden" width="14" height="14" viewBox="0 0 14 14"><path d="M11.5 8.5 A5 5 0 1 1 5.5 2.5 A4.2 4.2 0 0 0 11.5 8.5 Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
@@ -75,12 +80,13 @@
 <!-- ── Format toolbar (Organised view only) ── -->
 <div id="fmt-toolbar" class="hidden">
   <span class="fmt-label">Format:</span>
-  <button class="fmt-btn" onclick="applyFormat('bold')"><b>B</b>&nbsp;Bold</button>
-  <button class="fmt-btn fmt-italic-btn" onclick="applyFormat('italic')">Italic</button>
-  <button class="fmt-btn" onclick="applyFormat('underline')"><u>Underline</u></button>
-  <button class="fmt-btn" onclick="applyFormat('code')">` Code</button>
+  <button class="fmt-btn" onclick="applyFormat('bold')" title="Bold"><b>B</b></button>
+  <button class="fmt-btn fmt-italic-btn" onclick="applyFormat('italic')" title="Italic">I</button>
+  <button class="fmt-btn" onclick="applyFormat('underline')" title="Underline"><u>U</u></button>
+  <button class="fmt-btn" onclick="applyFormat('code')" title="Code">&lt;/&gt;</button>
   <div class="fmt-sep"></div>
-  <button class="fmt-btn" onclick="openTableBuilder()">Table</button>
+  <button class="fmt-btn" onclick="openTableBuilder()"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg><span>Table</span></button>
+  <button class="fmt-btn" onmousedown="event.preventDefault()" onclick="toggleChecklist()">Toggle Checklist</button>
   <span class="fmt-hint">Select text then click to format</span>
 </div>
 
@@ -122,6 +128,12 @@
   <span id="status-words">0 words</span><span class="status-sep">·</span>
   <span id="status-chars">0 chars</span><span class="status-sep">·</span>
   <span id="status-file">untitled.txt</span>
+  <div id="zoom-control">
+    <button id="zoom-out" title="Zoom out (Ctrl+-)">−</button>
+    <input id="zoom-range" type="range" min="50" max="200" step="10" aria-label="Zoom">
+    <button id="zoom-in" title="Zoom in (Ctrl++)">+</button>
+    <button id="zoom-level" title="Reset zoom (Ctrl+0)">100%</button>
+  </div>
 </div>
 
 <!-- ── Table builder modal ── -->

@@ -1,6 +1,60 @@
-# Hashtag Notepad v3
+# Hashtag Notepad v4
 
 A lightweight notepad with collapsible `#hashtag` sections. Works with `.txt` and `.md` files, on Windows, macOS, and Linux.
+
+## Features
+
+### Writing
+- **Raw, Split and Organised views.** Write plain text, see it as section cards, or both side by side. Drag the divider to resize, or double-click it to reset.
+- **Tabs** with drag-to-rearrange, and separate windows when you want them.
+- **Find & Replace**, spellcheck suggestions and as-you-type autocorrect.
+- **Zoom** from 50% to 200%, using the status bar control, shortcuts or Ctrl+scroll.
+
+### Organising
+- **Checklists, bullets and numbered lists**, with a Toggle Checklist button.
+- **Collapsible sections** with H1 to H6 badges. Dragging a section brings its subsections with it.
+- **Tables**, links, images and code blocks with a copy button.
+- **Saved state.** Ticks, section order and collapsed sections survive closing and reopening a file.
+
+### Viewing and sharing
+- **Presentation mode** shows one section at a time.
+- **Zen mode** hides the toolbars and leaves a narrow rail of section dots.
+- **Float Mode** keeps the window on top and fades it when not in use (no fading on Linux).
+- **Export** to HTML, PDF or Markdown, or copy as rich text or an outline.
+
+### Themes and plugins
+- Light and dark themes that can follow your system, plus theme plugins.
+- Connector plugins (JavaScript). They are **not sandboxed**, so only install ones you trust. The editor access API does not work yet. See [`PLUGINS.md`](docs/PLUGINS.md).
+
+## Writing syntax
+
+| Type this | To get |
+|---|---|
+| `#Title`, `##Subtitle` (in `.md`: `# Title`) | A section |
+| `- item` | A checklist item |
+| `* item` | A bullet |
+| `1. item` | A numbered item |
+| `=> note` or `-> note` | A sub-note (`.txt`) |
+| `\| col \| col \|` | A table |
+
+Indent a line with 2 spaces or a tab to nest it.
+
+## Keyboard shortcuts
+
+Use `Cmd` instead of `Ctrl` on macOS.
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+T` / `Ctrl+W` | New tab / close tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab (not while typing in the raw editor) |
+| `Ctrl+Shift+N` | New window |
+| `Ctrl+O` / `Ctrl+S` | Open / save |
+| `Ctrl+F` | Find & Replace |
+| `Tab` / `Shift+Tab` | Indent / unindent selected lines |
+| `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
+| `Ctrl+Shift+Z` | Zen mode |
+| `←` / `→` | Previous / next slide while presenting |
+| `Esc` | Leave Find, Zen or presentation mode |
 
 ## Build it yourself
 
@@ -73,84 +127,22 @@ chmod +x install-linux.sh
 
 > **Note:** This installs the app to `~/.local/share/hashtag-notepad` and does not require `sudo` or root privileges. To uninstall, simply run the commands printed at the end of the installation.
 
-## What's new in v3
+---
 
-**features**
-- **Tabs** — Open (Ctrl+O) now opens files as tabs in the current window instead of always spawning a new OS window. `Ctrl+T` new tab, `Ctrl+W` close tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` to switch. Use **New Window** (Ctrl+Shift+N) when you actually want a separate window (e.g. for side-by-side monitors)
-- **Find & Replace** — `Ctrl+F`
-- **Word / character count** — in the status bar, next to the existing line/section count
-- **Preferences persist across restarts** — theme choice, window size & position, and a recent-files list, stored in a small local JSON file
-- **Done-checkboxes / section order / collapsed state now survive closing and reopening a file** — saved invisibly as a trailing HTML comment at the end of the file (see below), so it doesn't clutter the visible text
-- **A start page** appears in any empty, untitled tab with quick access to your recent files
-- **Export the Organised view** to a standalone HTML file or a PDF (Export ▾ in the toolbar)
-- **Zen mode** (`Ctrl+Shift+Z`) — hides the toolbar, tab bar, sidebar and status bar, just the writing
-- **H4–H6 markdown headings** — `####`, `#####`, `######` are now recognised, not just up to `###`
-- **A basic theme-plugin system** — anyone can drop a folder into `plugins/` (or the user plugins folder) to add a new color scheme. Two sample themes (Nord, Solarized Dark) ship as examples. See `PLUGINS.md`
-- **Hierarchy-aware section dragging** — dragging a section's `⠿` handle in Organised view now brings its nested subsections along with it (an H1 carries its H2/H3 children; an H2 carries only its own H3+ children). Sections with children are marked with a small **▾ group** badge and a left accent bar
-- **Smarter empty-section rendering** — a heading whose only job is to introduce nested subsections (i.e. it has no content of its own before the next, deeper heading) no longer shows the misleading "no items yet — click title to add" placeholder; it shows a quiet "nested subsections below" hint instead, since that placeholder wording implies you should add checklist items directly there
-
-### A note on the hierarchy features
-
-Both of the above are driven purely by heading **level** (how many `#`s, or the `##`/`###` depth), not by understanding meaning — the app can tell a heading is "structural" because something deeper immediately follows it, not because it read and understood the text. That's a deliberate scope limit: it makes the behavior predictable and fast rather than trying to guess intent from prose.
-
-### The hidden state block
+## The hidden state block
 
 When you check off items, reorder sections, or collapse a section, that state is invisible in the editor but gets appended to the file on save, looking like this:
 
 ```
 <!-- hashtag-notepad:state
-{"done":["Key Concepts::3"],"order":["Session Overview","Key Concepts"],"collapsed":[]}
+{"done":["Shopping::0"],"order":["Shopping","Ideas"],"collapsed":["Ideas"]}
 -->
 ```
 
-It's inert in any other program (Notepad, VS Code, GitHub's Markdown renderer all just show/ignore an HTML comment) and Hashtag Notepad strips it back out of the visible editor the next time you open the file.
+Other programs see it as an ordinary HTML comment.
 
-## Format (.txt)
+## More documentation
 
-```
-#section name
-- bullet item
-=> sub-note
-plain text line
-```
-
-## Format (.md)
-
-```
-# Heading 1
-## Heading 2
-###### Heading 6
-- bullet
-**bold** *italic* `code`
-> blockquote
-```
-
-## Shortcuts
-
-| Key | Action |
-|-----|--------|
-| Ctrl+T | New tab |
-| Ctrl+Shift+N | New window |
-| Ctrl+W | Close tab |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
-| Ctrl+O | Open file (new tab) |
-| Ctrl+S | Save |
-| Ctrl+Shift+S | Save As |
-| Ctrl+F | Find & Replace |
-| Ctrl+Shift+Z | Zen mode |
-| Ctrl+B / Ctrl+I / Ctrl+U | Bold / Italic / Underline (Organised view, text selected) |
-
-## Contributors
-
-<a href="https://github.com/zeena-taste/hashtag-notepad/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=zeena-taste/hashtag-notepad" alt="Contributors" />
-</a>
-
-## Contributing
-
-This is an open-source, learning-by-doing project — issues and PRs are welcome. See `PLUGINS.md` if you want to contribute a color theme without touching the app's source at all.
-
-
-<!-- hashtag-notepad:state
-{"done":[],"order":[],"collapsed":["Hashtag Notepad v3","Build it yourself","What's new in v3"]}
--->
+- [`ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the app is put together
+- [`PLUGINS.md`](docs/PLUGINS.md): writing themes and connectors
+- [`CHANGELOG.md`](docs/CHANGELOG.md): version history
